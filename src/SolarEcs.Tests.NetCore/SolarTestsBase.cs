@@ -1,4 +1,6 @@
-﻿using SolarEcs.Common;
+﻿using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using SolarEcs.Common;
 using SolarEcs.Common.Engineering;
 using SolarEcs.Common.Globalization;
 using SolarEcs.Data.EntityFramework;
@@ -23,8 +25,14 @@ namespace SolarEcs.Tests.NetCore
 
         protected override SandboxComponentDbContext CreateDbContext()
         {
+            var connection = new SqliteConnection("DataSource=:memory:");
+            connection.Open();
+            var options = new DbContextOptionsBuilder()
+                .UseSqlite(connection)
+                .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.AmbientTransactionWarning))
+                .Options;
             var componentTableMapper = new PrefixComponentTableMapper();
-            return new SandboxComponentDbContext("Solar.Tests.TestDataContext", componentTableMapper);
+            return new SandboxComponentDbContext(options, componentTableMapper);
         }
     }
 }

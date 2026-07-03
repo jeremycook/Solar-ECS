@@ -47,13 +47,13 @@ namespace SolarEcs.TestHelpers
         protected void UseEntityFrameworkPersistence()
         {
             Db = CreateDbContext();
-            Db.Database.EnsureDeleted();
-            Db.Database.EnsureCreated();
 
             this.Catalog = Db;
             this.RegisterComponentPackage = pkg => Db.RegisterComponentPackage(pkg);
 
             RegisterPackages();
+            Db.Database.EnsureCreated();
+            Db.ChangeTracker.AutoDetectChangesEnabled = false;
         }
 
         private void RegisterPackages()

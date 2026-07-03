@@ -18,11 +18,17 @@ namespace SolarEcs.Data.EntityFramework
         protected ISet<Type> RegisteredComponentTypes { get; private set; }
         protected HashSet<Type> ValueTypes { get; private set; }
 
-        private List<Tuple<IComponentPackage, IEnumerable<string>>> RegisteredPackages;
+        protected List<Tuple<IComponentPackage, IEnumerable<string>>> RegisteredPackages { get; private set; }
         private IComponentTableMapper ComponentTableMapper;
-        private string ConnectionString;
-        private bool UseConnectionString;
-        private DbConnection Connection;
+        protected string ConnectionString;
+        protected bool UseConnectionString;
+        protected DbConnection Connection;
+
+        public ComponentDbContext(DbContextOptions options, IComponentTableMapper componentTableMapper = null)
+            : base(options)
+        {
+            Initialize(componentTableMapper);
+        }
 
         public ComponentDbContext(DbConnection connection, IComponentTableMapper componentTableMapper = null)
             : base()
@@ -43,6 +49,7 @@ namespace SolarEcs.Data.EntityFramework
         public ComponentDbContext(IComponentTableMapper componentTableMapper = null)
             : base()
         {
+            System.Console.Error.WriteLine("DEBUG ComponentDbContext() parameterless constructor");
             this.ConnectionString = null;
             this.UseConnectionString = true;
             Initialize(componentTableMapper);
@@ -54,8 +61,6 @@ namespace SolarEcs.Data.EntityFramework
             this.RegisteredComponentTypes = new HashSet<Type>();
             this.ValueTypes = new HashSet<Type>();
             this.RegisteredPackages = new List<Tuple<IComponentPackage, IEnumerable<string>>>();
-
-            ChangeTracker.AutoDetectChangesEnabled = false;
         }
 
         public void RegisterComponentPackage(IComponentPackage package, params string[] componentNamespace)
@@ -183,6 +188,7 @@ namespace SolarEcs.Data.EntityFramework
 
                 entity.ComplexProperty(componentType, "Component", cb =>
                 {
+                    cb.HasDiscriminator();
                     ConfigureProperties(componentType, cb);
                 });
 
@@ -207,11 +213,13 @@ namespace SolarEcs.Data.EntityFramework
                 {
                     if (prop.PropertyType.IsValueType || prop.PropertyType == typeof(string) || prop.PropertyType == typeof(byte[]))
                     {
-                        builder.Property(prop.Name).HasColumnName(prop.Name);
+                        builder.Property(prop.Name);
                     }
                     else if (ValueTypes.Contains(prop.PropertyType))
                     {
-                        ConfigureProperties(prop.PropertyType, builder.ComplexProperty(prop.PropertyType, prop.Name));
+                        var nested = builder.ComplexProperty(prop.PropertyType, prop.Name);
+                        nested.HasDiscriminator();
+                        ConfigureProperties(prop.PropertyType, nested);
                     }
                 }
             }

@@ -13,6 +13,10 @@ namespace SolarEcs.Data.EntityFramework
     {
         private static readonly MethodInfo SetMethod = typeof(DbContext).GetMethod("Set", Type.EmptyTypes);
 
+        public SandboxComponentDbContext(DbContextOptions options, IComponentTableMapper componentTableMapper = null)
+            : base(options, componentTableMapper)
+        { }
+
         public SandboxComponentDbContext(string nameOrConnectionString, IComponentTableMapper componentTableMapper = null)
             : base(nameOrConnectionString, componentTableMapper)
         { }

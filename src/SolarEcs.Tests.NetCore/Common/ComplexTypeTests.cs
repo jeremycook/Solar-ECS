@@ -1,6 +1,10 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SolarEcs.Common.Engineering.Measurements;
 using SolarEcs.Construction;
+using SolarEcs.Data.EntityFramework;
+using SolarEcs.Data.EntityFramework.ComponentTableMappers;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -28,8 +32,8 @@ namespace SolarEcs.Tests.NetCore
     {
         public ComplexTypeTests()
         {
-            UseEntityFrameworkPersistence();
             AddComponentPackage(new DimensionsComponentPackage());
+            UseEntityFrameworkPersistence();
         }
 
         [TestMethod]
