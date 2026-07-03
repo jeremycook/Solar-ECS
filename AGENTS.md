@@ -6,14 +6,14 @@
 
 | Project | TFM | Description |
 |---|---|---|
-| `src/SolarEcs/` | netstandard2.0 | Core ECS framework (IStore, IQueryPlan, IRecipe, IWritePlan, ITransaction) |
-| `src/SolarEcs.Common/` | netstandard2.0 | Shared components: change tracking, hierarchy, identification, lists, versioning |
-| `src/SolarEcs.Common.Engineering/` | netstandard2.0 | Units of measure components |
-| `src/SolarEcs.Common.Globalization/` | netstandard2.0 | Translation/i18n components |
-| `src/SolarEcs.Data.EntityFramework/` | netstandard2.1 | EF6 persistence backend |
-| `src/SolarEcs.Fusic/` | netstandard2.0 | Fusic DI build strategies for Solar |
-| `src/SolarEcs.TestHelpers/` | netstandard2.1 | `DomainTestsBase` for test suites (MSTest) |
-| `src/SolarEcs.Tests.NetCore/` | net8.0 | MSTest test project |
+| `src/SolarEcs/` | net10.0 | Core ECS framework (IStore, IQueryPlan, IRecipe, IWritePlan, ITransaction) |
+| `src/SolarEcs.Common/` | net10.0 | Shared components: change tracking, hierarchy, identification, lists, versioning |
+| `src/SolarEcs.Common.Engineering/` | net10.0 | Units of measure components |
+| `src/SolarEcs.Common.Globalization/` | net10.0 | Translation/i18n components |
+| `src/SolarEcs.Data.EntityFramework/` | net10.0 | EF6 persistence backend |
+| `src/SolarEcs.Fusic/` | net10.0 | Fusic DI build strategies for Solar |
+| `src/SolarEcs.TestHelpers/` | net10.0 | `DomainTestsBase` for test suites (MSTest) |
+| `src/SolarEcs.Tests.NetCore/` | net10.0 | MSTest test project |
 
 ## Build & test
 
@@ -22,7 +22,7 @@ dotnet build src/SolarCore.sln
 dotnet test src/SolarEcs.Tests.NetCore/SolarEcs.Tests.NetCore.csproj --no-build
 ```
 
-- Test project targets **net8.0**. If only .NET 10 is available, tests will not run (build succeeds).
+- All projects target **net10.0** (pinned via `global.json` + `Directory.Build.props` at `src/`).
 - All warnings about `EntityCreationEvent` / `EntityModificationEvent` — those types are obsolete; use `EntityChangeEvent`.
 
 ## Framework invariants
@@ -31,8 +31,9 @@ dotnet test src/SolarEcs.Tests.NetCore/SolarEcs.Tests.NetCore.csproj --no-build
 - **Persistence** uses Entity Framework 6 (not EF Core).
 - **DI** uses Fusic (`IFusicContainer`, `IRegisterImplementations`), not Microsoft.Extensions.DependencyInjection.
 - **Tests** use MSTest (`[TestClass]`, `[TestMethod]`), not xUnit or NUnit.
-- **Language version**: C# 9.0 (no nullable reference types, no records).
-- **NuGet packages** are generated on build (`GeneratePackageOnBuild=true`). Each `.csproj` pins its own versions — no central package management.
+- **Language version**: SDK default (no longer pinned; was C# 9.0).
+- **Nullable reference types**: disabled (no `#nullable enable`).
+- **NuGet packages** are generated on build (`GeneratePackageOnBuild=true`). Shared properties use `src/Directory.Build.props`.
 
 ## Key types
 
