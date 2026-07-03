@@ -1,25 +1,22 @@
-﻿using SolarEcs.Transactions;
+﻿using Microsoft.EntityFrameworkCore;
+using SolarEcs.Transactions;
 using System;
 using System.Collections.Generic;
-using System.Data.Entity;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace SolarEcs.Data.EntityFramework.Sql
+namespace SolarEcs.Data.EntityFramework
 {
-    public class DbSetTransaction<TPersisted, TComponent> : CachingComponentTransactionBase<TComponent>
-        where TPersisted : EntityWith<TComponent>
+    public class DbSetTransaction<TComponent> : CachingComponentTransactionBase<TComponent>
         where TComponent : class
     {
-        private IDbSet<TPersisted> DbSet;
-        private Lazy<Func<TComponent, TPersisted>> ComponentToPersisted;
+        private DbSet<EntityWith<TComponent>> DbSet;
         private ICommitable Commitable;
 
-        public DbSetTransaction(IDbSet<TPersisted> dbSet, IQueryPlan<TComponent> existingModels, Lazy<Func<TComponent, TPersisted>> componentToPersisted, ICommitable commitable)
+        public DbSetTransaction(DbSet<EntityWith<TComponent>> dbSet, IQueryPlan<TComponent> existingModels, ICommitable commitable)
             : base(existingModels)
         {
-            ComponentToPersisted = componentToPersisted;
             DbSet = dbSet;
             Commitable = commitable;
         }
@@ -34,8 +31,11 @@ namespace SolarEcs.Data.EntityFramework.Sql
                     DbSet.Remove(existing);
                 }
 
-                var persisted = ComponentToPersisted.Value(assignment.Model);
-                persisted.Id = assignment.Key;
+                var persisted = new EntityWith<TComponent>
+                {
+                    Id = assignment.Key,
+                    Component = assignment.Model
+                };
 
                 DbSet.Add(persisted);
             }

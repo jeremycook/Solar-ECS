@@ -3,7 +3,6 @@ using Fusic.BuildStrategies;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SolarEcs.Construction;
 using SolarEcs.Data.EntityFramework;
-using SolarEcs.Data.EntityFramework.Sql;
 using SolarEcs.Data.Memory;
 using SolarEcs.Fusic;
 using System;
@@ -16,29 +15,20 @@ namespace SolarEcs.TestHelpers
 {
     public abstract class DomainTestsBase : IRegisterImplementations
     {
-        private static IPersistenceTypeLibrary PersistenceTypeLibrary = new PersistenceTypeLibrary();
-
         protected IPurgeableComponentCatalog Catalog { get; private set; }
         protected ITypeService TypeService { get; private set; }
         protected IFusicContainer Container { get; private set; }
         protected SolarBuildStrategies BuildStrategies { get; private set; }
 
-        protected int ExecutedQueryCount { get; private set; }
-
-        //protected MockClock Clock { get; }
-
         private SandboxComponentDbContext Db;
 
         private Action<IComponentPackage> RegisterComponentPackage;
         private List<IComponentPackage> ComponentPackages;
-        //private List<IScenario> Scenarios;
 
         protected DomainTestsBase()
         {
             this.TypeService = new TypeService();
             this.ComponentPackages = new List<IComponentPackage>();
-            //this.Scenarios = new List<IScenario>();
-            //this.Clock = new MockClock();
 
             InitializeContainer();
             UseMemoryPersistence();
@@ -52,27 +42,18 @@ namespace SolarEcs.TestHelpers
             this.RegisterComponentPackage = catalog.RegisterComponentPackage;
 
             RegisterPackages();
-            //Reseed();
         }
 
-        protected void UseEntityFrameworkPersistence(SqlDatabaseMode mode = SqlDatabaseMode.SqlServer)
+        protected void UseEntityFrameworkPersistence()
         {
-            System.Data.Entity.Database.SetInitializer(new System.Data.Entity.DropCreateDatabaseAlways<SandboxComponentDbContext>());
-            Db = CreateDbContext(PersistenceTypeLibrary);
-
-            if (mode == SqlDatabaseMode.SqlServer)
-            {
-                Db.Database.ExecuteSqlCommand(@"
-                    IF NOT EXISTS (SELECT * FROM sys.types st JOIN sys.schemas ss ON st.schema_id = ss.schema_id WHERE st.name = N'EntityListType' AND ss.name = N'dbo')
-                    CREATE TYPE [dbo].[EntityListType] AS TABLE([Id] [uniqueidentifier] NULL)"
-                );
-            }
+            Db = CreateDbContext();
+            Db.Database.EnsureDeleted();
+            Db.Database.EnsureCreated();
 
             this.Catalog = Db;
             this.RegisterComponentPackage = pkg => Db.RegisterComponentPackage(pkg);
 
             RegisterPackages();
-            //Reseed();
         }
 
         private void RegisterPackages()
@@ -80,13 +61,12 @@ namespace SolarEcs.TestHelpers
             ComponentPackages.ForEach(package => RegisterComponentPackage(package));
         }
 
-        protected abstract SandboxComponentDbContext CreateDbContext(IPersistenceTypeLibrary persistenceTypeLibrary);
+        protected abstract SandboxComponentDbContext CreateDbContext();
 
         private void InitializeContainer()
         {
             this.BuildStrategies = new SolarBuildStrategies(() => Catalog, TypeService);
 
-            // Interpret requests like IEnumerable<IAbstraction> as asking for every implementation of the abstraction.
             BuildStrategies.AddInstance(new AllImplementationsBuildStrategy(o => o.IsAbstract));
 
             RegisterDependencies(BuildStrategies);
@@ -96,7 +76,6 @@ namespace SolarEcs.TestHelpers
 
         protected virtual void RegisterDependencies(IRegisterImplementations register)
         {
-            //register.RegisterInstance<ICurrentDateTime>(Clock);
         }
 
         protected IStore<TComponent> Store<TComponent>()
@@ -147,58 +126,11 @@ namespace SolarEcs.TestHelpers
             return Build<IQueryPlan<T>>();
         }
 
-        protected void StartQueryCounter()
-        {
-            ExecutedQueryCount = 0;
-            if (Db != null)
-            {
-                Db.Database.Log = QueryExecuted;
-            }
-        }
-
-        protected void StopQueryCounter()
-        {
-            if (Db != null)
-            {
-                Db.Database.Log = null;
-            }
-        }
-
-        private void QueryExecuted(string sql)
-        {
-            if (sql.StartsWith("-- Executing at "))
-            {
-                ExecutedQueryCount++;
-            }
-        }
-
         protected void AddComponentPackage(IComponentPackage package)
         {
             ComponentPackages.Add(package);
             RegisterPackages();
         }
-
-        //protected TScenario UseScenario<TScenario>()
-        //    where TScenario : IScenario
-        //{
-        //    var scenario = Build<TScenario>();
-
-        //    AddComponentPackage(scenario);
-
-        //    Scenarios.Add(scenario);
-
-        //    scenario.Seed(new ComponentSeeder(Catalog));
-
-        //    return scenario;
-        //}
-
-        //protected void Reseed()
-        //{
-        //    Catalog.PermanentlyDestroyAllData();
-
-        //    var seeder = new ComponentSeeder(Catalog);
-        //    Scenarios.ForEach(o => o.Seed(seeder));
-        //}
 
         public void RegisterFactoryMethod(Type requestedType, Func<IBuildSession, object> factoryMethod)
         {

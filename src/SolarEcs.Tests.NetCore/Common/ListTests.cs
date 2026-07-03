@@ -20,7 +20,7 @@ namespace SolarEcs.Tests.NetCore
 
         public ListTests()
         {
-            //UseEntityFrameworkPersistence();
+            UseEntityFrameworkPersistence();
         }
 
         protected override void RegisterDependencies(IRegisterImplementations register)

@@ -21,10 +21,10 @@ namespace SolarEcs.Tests.NetCore
             AddComponentPackage(new GlobalizationComponentPackage());
         }
 
-        protected override SandboxComponentDbContext CreateDbContext(IPersistenceTypeLibrary persistenceTypeLibrary)
+        protected override SandboxComponentDbContext CreateDbContext()
         {
             var componentTableMapper = new PrefixComponentTableMapper();
-            return new SandboxComponentDbContext("Solar.Tests.TestDataContext", persistenceTypeLibrary, componentTableMapper);
+            return new SandboxComponentDbContext("Solar.Tests.TestDataContext", componentTableMapper);
         }
     }
 }

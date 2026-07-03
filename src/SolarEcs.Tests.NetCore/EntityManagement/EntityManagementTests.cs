@@ -18,7 +18,7 @@ namespace SolarEcs.Tests.NetCore.EntityManagement
     {
         public EntityManagementTests()
         {
-            //UseEntityFrameworkPersistence();
+            UseEntityFrameworkPersistence();
         }
 
         [TestMethod]

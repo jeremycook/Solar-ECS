@@ -1,16 +1,12 @@
-﻿using System;
+﻿using Microsoft.EntityFrameworkCore;
+using System;
 using System.Collections.Generic;
-using System.Data.Entity;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
 namespace SolarEcs.Data.EntityFramework.ComponentTableMappers
 {
-    /// <summary>
-    /// Maps a component to a table in a schema based on the top-level namespace.
-    /// Additional child namespaces are added as a prefix joined together with a separator.
-    /// </summary>
     public class SchemaComponentTableMapper : IComponentTableMapper
     {
         public string NamespaceSeparator { get; private set; }
@@ -25,12 +21,11 @@ namespace SolarEcs.Data.EntityFramework.ComponentTableMappers
             this.NamespaceSeparator = namespaceSeparator;
         }
 
-        public void MapComponentToTable<TPersistedComponent>(string componentName, IEnumerable<string> componentNamespace, DbModelBuilder modelBuilder)
-            where TPersistedComponent : class
+        public void MapComponentToTable(string componentName, IEnumerable<string> componentNamespace, ModelBuilder modelBuilder, Type entityType)
         {
             string schema = PascalToCamelCase(componentNamespace.First());
-            string fullName = String.Join(NamespaceSeparator, componentNamespace.Skip(1).Concat(Enumerable.Repeat(componentName, 1)));
-            modelBuilder.Entity<TPersistedComponent>().ToTable(fullName, schema);
+            string fullName = string.Join(NamespaceSeparator, componentNamespace.Skip(1).Concat(Enumerable.Repeat(componentName, 1)));
+            modelBuilder.Entity(entityType).ToTable(fullName, schema);
         }
 
         private string PascalToCamelCase(string pascalCased)

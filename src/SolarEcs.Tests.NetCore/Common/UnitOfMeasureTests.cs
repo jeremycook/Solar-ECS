@@ -12,7 +12,7 @@ namespace SolarEcs.Tests.NetCore
     {
         public UnitOfMeasureTests()
         {
-            //UseEntityFrameworkPersistence();
+            UseEntityFrameworkPersistence();
         }
 
         [TestMethod]

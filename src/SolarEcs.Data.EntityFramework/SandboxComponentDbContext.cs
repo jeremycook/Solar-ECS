@@ -1,42 +1,40 @@
-﻿using System;
+﻿using Microsoft.EntityFrameworkCore;
+using System;
 using System.Collections.Generic;
+using System.Data.Common;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
 
 namespace SolarEcs.Data.EntityFramework
 {
-    /// <summary>
-    /// A ComponentDbContext with the additional ability to destroy all data in the database, for testing, development, and sandbox purposes.
-    /// </summary>
     public class SandboxComponentDbContext : ComponentDbContext, IPurgeableComponentCatalog
     {
-        public SandboxComponentDbContext(string nameOrConnectionString, IPersistenceTypeLibrary persistenceTypeLibrary, IComponentTableMapper componentTableMapper)
-            : base(nameOrConnectionString, persistenceTypeLibrary, componentTableMapper)
+        private static readonly MethodInfo SetMethod = typeof(DbContext).GetMethod("Set", Type.EmptyTypes);
+
+        public SandboxComponentDbContext(string nameOrConnectionString, IComponentTableMapper componentTableMapper = null)
+            : base(nameOrConnectionString, componentTableMapper)
         { }
 
-        public SandboxComponentDbContext(string nameOrConnectionString, IPersistenceTypeLibrary persistenceTypeLibrary)
-            : base(nameOrConnectionString, persistenceTypeLibrary)
+        public SandboxComponentDbContext(DbConnection connection, IComponentTableMapper componentTableMapper = null)
+            : base(connection, componentTableMapper)
         { }
 
-        public SandboxComponentDbContext(IPersistenceTypeLibrary persistenceTypeLibrary, IComponentTableMapper componentTableMapper)
-            : base(persistenceTypeLibrary, componentTableMapper)
-        { }
-
-        public SandboxComponentDbContext(IPersistenceTypeLibrary persistenceTypeLibrary)
-            : base(persistenceTypeLibrary)
+        public SandboxComponentDbContext(IComponentTableMapper componentTableMapper = null)
+            : base(componentTableMapper)
         { }
 
         public void PermanentlyDestroyAllData()
         {
             foreach (var componentType in RegisteredComponentTypes)
             {
-                var persistedType = PersistenceTypeLibrary.GetPersistedType(componentType);
-                var components = this.Set(persistedType);
-                this.Set(persistedType).RemoveRange(components);
+                var persistedType = typeof(EntityWith<>).MakeGenericType(componentType);
+                var set = (System.Collections.IEnumerable)SetMethod.MakeGenericMethod(persistedType).Invoke(this, null);
+                RemoveRange(set.Cast<object>());
             }
 
-            this.SaveChanges();
+            SaveChanges();
         }
     }
 }
