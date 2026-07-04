@@ -13,6 +13,11 @@ namespace SolarEcs.Tests.NetCore
     [TestClass]
     public class ChangeTrackingTests : SolarTestsBase
     {
+        protected override void RegisterDependencies(IRegisterImplementations register)
+        {
+            register.RegisterInstance<IDataAgent>(new CurrentAgentMan());
+        }
+
         [TestMethod]
         public void CanOperateNormallyWithoutTrackChanges()
         {
@@ -34,27 +39,23 @@ namespace SolarEcs.Tests.NetCore
         [TestMethod]
         public void CanTrackChanges()
         {
-            BuildStrategies.RegisterInstance<IDataAgent>(new CurrentAgentMan());
-
-            Assert.IsFalse(Store<EntityCreationEvent>().All.Any());
-            Assert.IsFalse(Store<EntityModificationEvent>().All.Any());
+            Assert.IsFalse(Store<EntityChangeEvent>().All.Any());
 
             var colorado = Guid.NewGuid();
 
-            Assign(colorado, new StaticName("Colorado"));
-            Assign(colorado, new StaticText("Obviously the best state"));
+            var trackingSystem = Build<IChangeTrackingSystem>();
+            var trackedRecipe = trackingSystem.AttachTo(Store<StaticName>().ToRecipe());
 
-            Assert.AreEqual(1, Store<EntityCreationEvent>().All.Count());
-            Assert.AreEqual(1, Store<EntityModificationEvent>().All.Count());
+            trackedRecipe.AssignCommit(colorado, new StaticName("Colorado"));
+            Store<StaticText>().AssignCommit(colorado, new StaticText("Obviously the best state"));
 
-            var creation = Store<EntityCreationEvent>().For(colorado);
-            var modification = Store<EntityModificationEvent>().For(colorado);
+            Assert.AreEqual(1, Store<EntityChangeEvent>().Components().Count());
 
-            Assert.AreEqual(CurrentAgentMan.CurrentAgent, creation.CreatingAgent);
-            Assert.AreEqual(CurrentAgentMan.CurrentAgent, modification.ModifyingAgent);
+            var changeEvent = Store<EntityChangeEvent>().Components().First();
 
-            Assert.AreEqual(DateTime.Now.Date, creation.CreationDate.Date);
-            Assert.AreEqual(DateTime.Now.Date, modification.ModificationDate.Date);
+            Assert.AreEqual(colorado, changeEvent.Entity);
+            Assert.AreEqual(CurrentAgentMan.CurrentAgent, changeEvent.ModifyingAgent);
+            Assert.AreEqual(DateTime.Now.Date, changeEvent.ModificationDate.Date);
 
             Assert.AreEqual("Colorado", Store<StaticName>().For(colorado).Name);
         }
