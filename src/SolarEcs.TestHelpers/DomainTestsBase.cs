@@ -5,6 +5,7 @@ using SolarEcs.Construction;
 using SolarEcs.Data.EntityFramework;
 using SolarEcs.Data.EntityFramework.Sql;
 using SolarEcs.Data.Memory;
+using SolarEcs.Data.Sqlil;
 using SolarEcs.Fusic;
 using System;
 using System.Collections.Generic;
@@ -73,6 +74,17 @@ namespace SolarEcs.TestHelpers
 
             RegisterPackages();
             //Reseed();
+        }
+
+        protected void UseSqlilPersistence()
+        {
+            var catalog = new SandboxSqlilCatalog("Data Source=:memory:");
+            catalog.Open();
+
+            this.Catalog = catalog;
+            this.RegisterComponentPackage = pkg => catalog.RegisterComponentPackage(pkg);
+
+            RegisterPackages();
         }
 
         private void RegisterPackages()

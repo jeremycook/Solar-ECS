@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SolarEcs.Data.EntityFramework\SolarEcs.Data.EntityFramework.csproj" />
+    <ProjectReference Include="..\SolarEcs.Data.Sqlil\SolarEcs.Data.Sqlil.csproj" />
     <ProjectReference Include="..\SolarEcs.Fusic\SolarEcs.Fusic.csproj" />
     <ProjectReference Include="..\SolarEcs\SolarEcs.csproj" />
   </ItemGroup>
