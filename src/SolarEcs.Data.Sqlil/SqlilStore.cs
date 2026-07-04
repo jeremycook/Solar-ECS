@@ -14,7 +14,6 @@ namespace SolarEcs.Data.Sqlil
         private SqlilCatalog Catalog;
         private string TableName;
         private bool Initialized;
-        private static ConcurrentDictionary<Type, PropertyInfo[]> PropertyCache = new();
 
         public SqlilStore(SqlilCatalog catalog)
         {
@@ -72,13 +71,10 @@ namespace SolarEcs.Data.Sqlil
             using var reader = cmd.ExecuteReader();
             var results = new List<EntityWith<TComponent>>();
 
-            var properties = GetCachedProperties();
-
             while (reader.Read())
             {
-                var id = reader.GetGuid(reader.GetOrdinal("Id"));
-                var component = ReadCachedComponent(reader, properties);
-                results.Add(new EntityWith<TComponent>(id, component));
+                var entity = ReadEntity(reader);
+                results.Add(entity);
             }
 
             return results;
@@ -93,56 +89,28 @@ namespace SolarEcs.Data.Sqlil
         internal string InternalTableName => TableName;
         internal SqlilCatalog InternalCatalog => Catalog;
 
-        internal static PropertyInfo[] GetCachedProperties()
+        internal static TComponent ReadCachedComponent(DbDataReader reader)
         {
-            return PropertyCache.GetOrAdd(typeof(TComponent), t =>
-                t.GetProperties(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
-                    .Where(p => p.CanWrite && p.CanRead)
-                    .ToArray());
+            var flat = SolarEcs.Data.ComponentPropertyModel.GetFlattenedProperties(typeof(TComponent));
+            return SolarEcs.Data.ComponentPropertyModel.CreateFromFlat<TComponent>(name =>
+            {
+                try
+                {
+                    var ordinal = reader.GetOrdinal(name);
+                    return reader.IsDBNull(ordinal) ? null : reader.GetValue(ordinal);
+                }
+                catch (IndexOutOfRangeException)
+                {
+                    return null;
+                }
+            });
         }
 
-        internal static TComponent ReadCachedComponent(DbDataReader reader, PropertyInfo[] properties)
+        internal static EntityWith<TComponent> ReadEntity(DbDataReader reader)
         {
-            var component = (TComponent)Activator.CreateInstance(typeof(TComponent), nonPublic: true);
-
-            foreach (var prop in properties)
-            {
-                var ordinal = reader.GetOrdinal(prop.Name);
-                if (reader.IsDBNull(ordinal)) continue;
-
-                var raw = reader.GetValue(ordinal);
-                if (raw == null || raw == DBNull.Value) continue;
-
-                var converted = ConvertCachedValue(raw, prop.PropertyType);
-                prop.SetValue(component, converted);
-            }
-
-            return component;
-        }
-
-        internal static object ConvertCachedValue(object value, Type targetType)
-        {
-            if (value == null || value == DBNull.Value)
-                return null;
-
-            var underlyingType = Nullable.GetUnderlyingType(targetType) ?? targetType;
-
-            if (value.GetType() == underlyingType)
-                return value;
-
-            if (underlyingType == typeof(Guid))
-                return Guid.Parse(value.ToString());
-
-            if (underlyingType == typeof(DateOnly))
-                return DateOnly.Parse(value.ToString());
-
-            if (underlyingType == typeof(DateTime))
-            {
-                var dt = Convert.ToDateTime(value);
-                return DateTime.SpecifyKind(dt, DateTimeKind.Utc);
-            }
-
-            return Convert.ChangeType(value, underlyingType);
+            var id = reader.GetGuid(reader.GetOrdinal("Id"));
+            var component = ReadCachedComponent(reader);
+            return new EntityWith<TComponent>(id, component);
         }
 
         internal void ResetInitialized()

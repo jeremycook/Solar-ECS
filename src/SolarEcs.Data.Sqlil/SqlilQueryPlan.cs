@@ -39,8 +39,6 @@ namespace SolarEcs.Data.Sqlil
             var qt = dialect.QuoteIdentifier(tableName);
             var qid = dialect.QuoteIdentifier("Id");
 
-            var properties = SqlilStore<TComponent>.GetCachedProperties();
-
             var cmd = connection.CreateCommand();
 
             if (IsConstantTrue(predicate))
@@ -52,7 +50,7 @@ namespace SolarEcs.Data.Sqlil
                 BuildCommand(cmd, predicate, qt, qid);
             }
 
-            return Materialize(cmd, properties);
+            return Materialize(cmd);
         }
 
         private static bool IsConstantTrue(Expression<Func<Guid, bool>> predicate)
@@ -198,7 +196,7 @@ namespace SolarEcs.Data.Sqlil
             catch { return null; }
         }
 
-        private static List<IKeyWith<Guid, TComponent>> Materialize(DbCommand cmd, System.Reflection.PropertyInfo[] properties)
+        private static List<IKeyWith<Guid, TComponent>> Materialize(DbCommand cmd)
         {
             using var reader = cmd.ExecuteReader();
             var results = new List<IKeyWith<Guid, TComponent>>();
@@ -206,16 +204,22 @@ namespace SolarEcs.Data.Sqlil
             while (reader.Read())
             {
                 var id = reader.GetGuid(reader.GetOrdinal("Id"));
-                var component = ReadComponent(reader, properties);
+                var component = SolarEcs.Data.ComponentPropertyModel.CreateFromFlat<TComponent>(name =>
+                {
+                    try
+                    {
+                        var ordinal = reader.GetOrdinal(name);
+                        return reader.IsDBNull(ordinal) ? null : reader.GetValue(ordinal);
+                    }
+                    catch (IndexOutOfRangeException)
+                    {
+                        return null;
+                    }
+                });
                 results.Add(new KeyWith<Guid, TComponent>(id, component));
             }
 
             return results;
-        }
-
-        private static TComponent ReadComponent(DbDataReader reader, System.Reflection.PropertyInfo[] properties)
-        {
-            return SqlilStore<TComponent>.ReadCachedComponent(reader, properties);
         }
     }
 }

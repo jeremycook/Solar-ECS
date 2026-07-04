@@ -41,7 +41,7 @@ namespace SolarEcs.Data.Sqlil
                 foreach (var assignment in assignments)
                 {
                     ExecuteDelete(connection, tx, qt, qid, assignment.Key);
-                    ExecuteInsert(connection, tx, qt, qid, tableName, assignment.Key, assignment.Model, dialect);
+                    ExecuteInsert(connection, tx, qt, assignment.Key, assignment.Model, dialect);
                 }
 
                 tx.Commit();
@@ -69,15 +69,12 @@ namespace SolarEcs.Data.Sqlil
             cmd.ExecuteNonQuery();
         }
 
-        private static void ExecuteInsert(DbConnection connection, DbTransaction tx, string qt, string qid, string tableName, Guid id, TComponent component, ISqlDialect dialect)
+        private static void ExecuteInsert(DbConnection connection, DbTransaction tx, string qt, Guid id, TComponent component, ISqlDialect dialect)
         {
-            var properties = typeof(TComponent)
-                .GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
-                .Where(p => p.CanWrite && p.CanRead)
-                .ToArray();
+            var flatValues = SolarEcs.Data.ComponentPropertyModel.ExtractFlatValues(component);
 
-            var quotedColumns = string.Join(", ", new[] { qid }.Concat(properties.Select(p => dialect.QuoteIdentifier(p.Name))));
-            var paramNames = string.Join(", ", new[] { "@id" }.Concat(properties.Select(p => "@" + p.Name)));
+            var quotedColumns = string.Join(", ", new[] { dialect.QuoteIdentifier("Id") }.Concat(flatValues.Keys.Select(dialect.QuoteIdentifier)));
+            var paramNames = string.Join(", ", new[] { "@id" }.Concat(flatValues.Keys.Select(k => "@" + k)));
 
             using var cmd = connection.CreateCommand();
             cmd.Transaction = tx;
@@ -88,11 +85,11 @@ namespace SolarEcs.Data.Sqlil
             idParam.Value = id;
             cmd.Parameters.Add(idParam);
 
-            foreach (var prop in properties)
+            foreach (var kvp in flatValues)
             {
                 var param = cmd.CreateParameter();
-                param.ParameterName = prop.Name;
-                param.Value = prop.GetValue(component) ?? DBNull.Value;
+                param.ParameterName = kvp.Key;
+                param.Value = kvp.Value ?? DBNull.Value;
                 cmd.Parameters.Add(param);
             }
 

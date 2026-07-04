@@ -213,13 +213,12 @@ namespace SolarEcs.Data.Sqlil
 
         private string GetColumnDefinitions(Type componentType)
         {
-            var properties = componentType.GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
-                .Where(p => p.CanWrite && p.CanRead);
+            var flatProperties = SolarEcs.Data.ComponentPropertyModel.GetFlattenedProperties(componentType);
 
             var columns = new List<string>();
-            foreach (var prop in properties)
+            foreach (var prop in flatProperties)
             {
-                columns.Add($"{Dialect.QuoteIdentifier(prop.Name)} {Dialect.GetSqlType(prop.PropertyType)} NULL");
+                columns.Add($"{Dialect.QuoteIdentifier(prop.ColumnName)} {Dialect.GetSqlType(prop.PropertyType)} NULL");
             }
 
             return string.Join(", ", columns);
