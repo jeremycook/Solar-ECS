@@ -5,24 +5,30 @@ namespace SolarEcs.Data.Sqlil
 {
     public class SandboxSqlilCatalog : SqlilCatalog, IPurgeableComponentCatalog
     {
-        public SandboxSqlilCatalog(DbConnection connection, Func<string, string> tableNameMapper = null)
-            : base(connection, tableNameMapper)
+        public SandboxSqlilCatalog(DbConnection connection, ISqlDialect dialect = null, Func<string, string> tableNameMapper = null)
+            : base(connection, dialect, tableNameMapper)
         {
         }
 
-        public SandboxSqlilCatalog(string connectionString, Func<string, string> tableNameMapper = null)
-            : base(connectionString, tableNameMapper)
+        public SandboxSqlilCatalog(string connectionString, ISqlDialect dialect = null, Func<string, string> tableNameMapper = null)
+            : base(connectionString, dialect, tableNameMapper)
+        {
+        }
+
+        public SandboxSqlilCatalog(Func<DbConnection> connectionFactory, ISqlDialect dialect = null, Func<string, string> tableNameMapper = null)
+            : base(connectionFactory, dialect, tableNameMapper)
         {
         }
 
         public void PermanentlyDestroyAllData()
         {
             Open();
+            var dialect = SqlDialect;
             foreach (var componentType in AvailableComponentTypes)
             {
                 var tableName = GetTableName(componentType);
                 using var cmd = GetConnection().CreateCommand();
-                cmd.CommandText = $"DELETE FROM [{tableName}]";
+                cmd.CommandText = $"DELETE FROM {dialect.QuoteIdentifier(tableName)}";
                 cmd.ExecuteNonQuery();
             }
         }

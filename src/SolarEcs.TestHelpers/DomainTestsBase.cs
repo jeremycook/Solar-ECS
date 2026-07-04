@@ -76,9 +76,19 @@ namespace SolarEcs.TestHelpers
             //Reseed();
         }
 
-        protected void UseSqlilPersistence()
+        protected void UseSqlilPersistence(string connectionString = null, ISqlDialect dialect = null)
         {
-            var catalog = new SandboxSqlilCatalog("Data Source=:memory:");
+            SandboxSqlilCatalog catalog;
+
+            if (connectionString != null)
+            {
+                catalog = new SandboxSqlilCatalog(connectionString, dialect ?? new SqlServerDialect());
+            }
+            else
+            {
+                catalog = new SandboxSqlilCatalog("Data Source=:memory:", new SqliteDialect());
+            }
+
             catalog.Open();
 
             this.Catalog = catalog;

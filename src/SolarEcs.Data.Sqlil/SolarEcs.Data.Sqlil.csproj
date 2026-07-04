@@ -6,6 +6,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="6.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\SolarEcs\SolarEcs.csproj" />
     <ProjectReference Include="..\..\neon-muon\Sqlil.Core\Sqlil.Core.csproj" />
     <ProjectReference Include="..\..\neon-muon\Sqlil.Sqlite\Sqlil.Sqlite.csproj" />

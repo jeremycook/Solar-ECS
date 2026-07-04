@@ -31,6 +31,9 @@ namespace SolarEcs.Data.Sqlil
             }
         }
 
+        private string Q(string name) => Catalog.SqlDialect.QuoteIdentifier(name);
+        private string QuotedTable => Q(TableName);
+
         public bool Contains(Guid id)
         {
             EnsureInitialized();
@@ -38,7 +41,7 @@ namespace SolarEcs.Data.Sqlil
             Catalog.Open();
 
             using var cmd = connection.CreateCommand();
-            cmd.CommandText = $"SELECT COUNT(1) FROM [{TableName}] WHERE Id = @id";
+            cmd.CommandText = $"SELECT COUNT(1) FROM {QuotedTable} WHERE {Q("Id")} = @id";
 
             var param = cmd.CreateParameter();
             param.ParameterName = "id";
@@ -64,7 +67,7 @@ namespace SolarEcs.Data.Sqlil
             Catalog.Open();
 
             using var cmd = connection.CreateCommand();
-            cmd.CommandText = $"SELECT * FROM [{TableName}]";
+            cmd.CommandText = $"SELECT * FROM {QuotedTable}";
 
             using var reader = cmd.ExecuteReader();
             var results = new List<EntityWith<TComponent>>();
@@ -145,18 +148,6 @@ namespace SolarEcs.Data.Sqlil
         public override string ToString()
         {
             return $"SqlilStore<{typeof(TComponent).Name}> (table: {TableName})";
-        }
-    }
-
-    internal readonly struct ComponentRecord<T>
-    {
-        public Guid Id { get; }
-        public T Component { get; }
-
-        public ComponentRecord(Guid id, T component)
-        {
-            Id = id;
-            Component = component;
         }
     }
 }

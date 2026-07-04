@@ -23,6 +23,9 @@ namespace SolarEcs.Data.Sqlil
             var connection = Store.InternalCatalog.GetConnection();
             Store.InternalCatalog.Open();
             var tableName = Store.InternalTableName;
+            var dialect = Store.InternalCatalog.SqlDialect;
+            var qt = dialect.QuoteIdentifier(tableName);
+            var qid = dialect.QuoteIdentifier("Id");
 
             DbTransaction tx = null;
 
@@ -32,13 +35,13 @@ namespace SolarEcs.Data.Sqlil
 
                 foreach (var id in unassignments)
                 {
-                    ExecuteDelete(connection, tx, tableName, id);
+                    ExecuteDelete(connection, tx, qt, qid, id);
                 }
 
                 foreach (var assignment in assignments)
                 {
-                    ExecuteDelete(connection, tx, tableName, assignment.Key);
-                    ExecuteInsert(connection, tx, tableName, assignment.Key, assignment.Model);
+                    ExecuteDelete(connection, tx, qt, qid, assignment.Key);
+                    ExecuteInsert(connection, tx, qt, qid, tableName, assignment.Key, assignment.Model, dialect);
                 }
 
                 tx.Commit();
@@ -52,11 +55,11 @@ namespace SolarEcs.Data.Sqlil
             yield return new SqlilCommitable();
         }
 
-        private static void ExecuteDelete(DbConnection connection, DbTransaction tx, string tableName, Guid id)
+        private static void ExecuteDelete(DbConnection connection, DbTransaction tx, string qt, string qid, Guid id)
         {
             using var cmd = connection.CreateCommand();
             cmd.Transaction = tx;
-            cmd.CommandText = $"DELETE FROM [{tableName}] WHERE Id = @id";
+            cmd.CommandText = $"DELETE FROM {qt} WHERE {qid} = @id";
 
             var param = cmd.CreateParameter();
             param.ParameterName = "id";
@@ -66,19 +69,19 @@ namespace SolarEcs.Data.Sqlil
             cmd.ExecuteNonQuery();
         }
 
-        private static void ExecuteInsert(DbConnection connection, DbTransaction tx, string tableName, Guid id, TComponent component)
+        private static void ExecuteInsert(DbConnection connection, DbTransaction tx, string qt, string qid, string tableName, Guid id, TComponent component, ISqlDialect dialect)
         {
             var properties = typeof(TComponent)
                 .GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
                 .Where(p => p.CanWrite && p.CanRead)
                 .ToArray();
 
-            var columnNames = string.Join(", ", new[] { "Id" }.Concat(properties.Select(p => $"[{p.Name}]")));
+            var quotedColumns = string.Join(", ", new[] { qid }.Concat(properties.Select(p => dialect.QuoteIdentifier(p.Name))));
             var paramNames = string.Join(", ", new[] { "@id" }.Concat(properties.Select(p => "@" + p.Name)));
 
             using var cmd = connection.CreateCommand();
             cmd.Transaction = tx;
-            cmd.CommandText = $"INSERT INTO [{tableName}] ({columnNames}) VALUES ({paramNames})";
+            cmd.CommandText = $"INSERT INTO {qt} ({quotedColumns}) VALUES ({paramNames})";
 
             var idParam = cmd.CreateParameter();
             idParam.ParameterName = "id";
