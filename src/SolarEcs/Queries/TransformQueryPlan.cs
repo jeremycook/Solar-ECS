@@ -102,6 +102,8 @@ namespace SolarEcs.Queries
         private Func<IQueryable<IKeyWith<TStartKey, TStartResult>>, IQueryable<IKeyWith<TEndKey, TEndResult>>> Transformation;
         private bool CanPassPredicateThrough;
 
+        internal LambdaExpression PreviousOrderBySelector { get; set; }
+
         public TransformQueryPlan(IQueryPlan<TStartKey, TStartResult> baseQuery, Func<IQueryable<IKeyWith<TStartKey, TStartResult>>, IQueryable<IKeyWith<TEndKey, TEndResult>>> transformation,
             bool canPassPredicateThrough)
         {
@@ -137,7 +139,15 @@ namespace SolarEcs.Queries
             }
             else
             {
-                return ImmaterialQuery.Where(predicate.ForKeyWith<TEndKey, TEndResult>()).ToList();
+                try
+                {
+                    return ImmaterialQuery.Where(predicate.ForKeyWith<TEndKey, TEndResult>()).ToList();
+                }
+                catch (InvalidOperationException)
+                {
+                    var predicateCompiled = predicate.Compile();
+                    return Transformation(BaseQuery.ExecuteAll().AsQueryable()).Where(o => predicateCompiled(o.Key));
+                }
             }
         }
     }

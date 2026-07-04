@@ -224,7 +224,14 @@ namespace SolarEcs.Queries
             }
             else
             {
-                return ImmaterialQuery.Where(predicate.ForKeyWith<TSelectedKey, TResult>()).ToList();
+                try
+                {
+                    return ImmaterialQuery.Where(predicate.ForKeyWith<TSelectedKey, TResult>()).ToList();
+                }
+                catch (InvalidOperationException)
+                {
+                    return CreateMaterializedResults(predicate);
+                }
             }
         }
 

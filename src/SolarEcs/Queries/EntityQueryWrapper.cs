@@ -26,6 +26,16 @@ namespace SolarEcs.Queries
     {
         private IQueryPlan<Guid, TResult> BaseQuery;
 
+        internal LambdaExpression PreviousOrderBySelector
+        {
+            get
+            {
+                if (BaseQuery is TransformQueryPlan<Guid, TResult, Guid, TResult> tp)
+                    return tp.PreviousOrderBySelector;
+                return null;
+            }
+        }
+
         public EntityQueryWrapper(IQueryPlan<Guid, TResult> baseQuery)
         {
             this.BaseQuery = baseQuery;

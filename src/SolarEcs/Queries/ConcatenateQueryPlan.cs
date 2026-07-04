@@ -170,7 +170,14 @@ namespace SolarEcs.Queries
             }
             else
             {
-                return ImmaterialQuery.Where(predicate.ForKeyWith<TKey, TResult>()).ToList();
+                try
+                {
+                    return ImmaterialQuery.Where(predicate.ForKeyWith<TKey, TResult>()).ToList();
+                }
+                catch (InvalidOperationException)
+                {
+                    return ExecuteMaterialized(predicate);
+                }
             }
         }
 

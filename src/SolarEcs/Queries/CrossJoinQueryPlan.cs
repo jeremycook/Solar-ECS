@@ -78,7 +78,20 @@ namespace SolarEcs.Queries
             }
             else
             {
-                return ImmaterialQuery.Where(predicate.ForKeyWith<TKey, TResult>()).ToList();
+                try
+                {
+                    return ImmaterialQuery.Where(predicate.ForKeyWith<TKey, TResult>()).ToList();
+                }
+                catch (InvalidOperationException)
+                {
+                    var leftResults = Left.ExecuteAll();
+                    var rightResults = Right.ExecuteAll();
+
+                    var keySelectorCompiled = KeySelector.Compile();
+                    var resultSelectorCompiled = ResultSelector.Compile();
+
+                    return leftResults.CrossJoin(rightResults, (left, right) => new KeyWith<TKey, TResult>(keySelectorCompiled(left, right), resultSelectorCompiled(left, right)));
+                }
             }
         }
 

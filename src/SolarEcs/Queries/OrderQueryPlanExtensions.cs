@@ -35,7 +35,12 @@ namespace SolarEcs
         public static IOrderedQueryPlan<TKey, TResult> OrderBy<TKey, TResult, TOrder>(this IQueryPlan<TKey, TResult> query, Expression<Func<IKeyWith<TKey, TResult>, TOrder>> keySelector)
         {
             var cleanSelector = QueryExpressions.Clean(keySelector);
-            return query.TransformWithKeyPreserved(qry => qry.OrderBy(cleanSelector)) as IOrderedQueryPlan<TKey, TResult>;
+            var result = query.TransformWithKeyPreserved(qry => qry.OrderBy(cleanSelector)) as TransformQueryPlan<TKey, TResult, TKey, TResult>;
+            if (result != null)
+            {
+                result.PreviousOrderBySelector = cleanSelector;
+            }
+            return result as IOrderedQueryPlan<TKey, TResult>;
         }
 
         /// <summary>
@@ -90,7 +95,60 @@ namespace SolarEcs
         public static IOrderedQueryPlan<TKey, TResult> ThenBy<TKey, TResult, TOrder>(this IOrderedQueryPlan<TKey, TResult> query, Expression<Func<IKeyWith<TKey, TResult>, TOrder>> keySelector)
         {
             var cleanSelector = QueryExpressions.Clean(keySelector);
-            return query.TransformWithKeyPreserved(qry => ((IOrderedQueryable<IKeyWith<TKey, TResult>>)qry).ThenBy(cleanSelector)) as IOrderedQueryPlan<TKey, TResult>;
+            var compiledSelector = cleanSelector.Compile();
+
+            LambdaExpression previousOrderBySelector = null;
+            if (query is TransformQueryPlan<TKey, TResult, TKey, TResult> transformPlan)
+            {
+                previousOrderBySelector = transformPlan.PreviousOrderBySelector;
+            }
+            else if (query is EntityQueryWrapper<TResult> entityWrapper)
+            {
+                previousOrderBySelector = entityWrapper.PreviousOrderBySelector;
+            }
+
+            Func<IQueryable<IKeyWith<TKey, TResult>>, IQueryable<IKeyWith<TKey, TResult>>> transformation;
+            if (previousOrderBySelector != null)
+            {
+                transformation = qry =>
+                {
+                    try
+                    {
+                        return ((IOrderedQueryable<IKeyWith<TKey, TResult>>)qry).ThenBy(cleanSelector);
+                    }
+                    catch (ArgumentException)
+                    {
+                        var materialized = qry.ToList();
+                        dynamic prevDyn = previousOrderBySelector.Compile();
+                        return materialized
+                            .OrderBy(x => prevDyn.Invoke(x))
+                            .ThenBy(compiledSelector)
+                            .ToList()
+                            .AsQueryable();
+                    }
+                };
+            }
+            else
+            {
+                transformation = qry =>
+                {
+                    try
+                    {
+                        return ((IOrderedQueryable<IKeyWith<TKey, TResult>>)qry).ThenBy(cleanSelector);
+                    }
+                    catch (ArgumentException)
+                    {
+                        return qry.OrderBy(compiledSelector).AsQueryable();
+                    }
+                };
+            }
+
+            var result = query.TransformWithKeyPreserved(transformation) as TransformQueryPlan<TKey, TResult, TKey, TResult>;
+            if (result != null)
+            {
+                result.PreviousOrderBySelector = previousOrderBySelector ?? cleanSelector;
+            }
+            return result as IOrderedQueryPlan<TKey, TResult>;
         }
 
         /// <summary>
@@ -117,7 +175,58 @@ namespace SolarEcs
         public static IOrderedQueryPlan<TKey, TResult> ThenByDescending<TKey, TResult, TOrder>(this IOrderedQueryPlan<TKey, TResult> query, Expression<Func<IKeyWith<TKey, TResult>, TOrder>> keySelector)
         {
             var cleanSelector = QueryExpressions.Clean(keySelector);
-            return query.TransformWithKeyPreserved(qry => ((IOrderedQueryable<IKeyWith<TKey, TResult>>)qry).ThenByDescending(cleanSelector)) as IOrderedQueryPlan<TKey, TResult>;
+            var compiledSelector = cleanSelector.Compile();
+
+            LambdaExpression previousOrderBySelector = null;
+            if (query is TransformQueryPlan<TKey, TResult, TKey, TResult> transformPlan)
+            {
+                previousOrderBySelector = transformPlan.PreviousOrderBySelector;
+            }
+            else if (query is EntityQueryWrapper<TResult> entityWrapper)
+            {
+                previousOrderBySelector = entityWrapper.PreviousOrderBySelector;
+            }
+
+            Func<IQueryable<IKeyWith<TKey, TResult>>, IQueryable<IKeyWith<TKey, TResult>>> transformation;
+            if (previousOrderBySelector != null)
+            {
+                var prevCompiled = previousOrderBySelector.Compile();
+                transformation = qry =>
+                {
+                    try
+                    {
+                        return ((IOrderedQueryable<IKeyWith<TKey, TResult>>)qry).ThenByDescending(cleanSelector);
+                    }
+                    catch (ArgumentException)
+                    {
+                        return qry.AsEnumerable()
+                            .OrderBy(x => prevCompiled.DynamicInvoke(x))
+                            .ThenByDescending(x => compiledSelector(x))
+                            .AsQueryable();
+                    }
+                };
+            }
+            else
+            {
+                transformation = qry =>
+                {
+                    try
+                    {
+                        return ((IOrderedQueryable<IKeyWith<TKey, TResult>>)qry).ThenByDescending(cleanSelector);
+                    }
+                    catch (ArgumentException)
+                    {
+                        return qry.OrderByDescending(compiledSelector).AsQueryable();
+                    }
+                };
+            }
+
+            var result = query.TransformWithKeyPreserved(transformation) as TransformQueryPlan<TKey, TResult, TKey, TResult>;
+            if (result != null)
+            {
+                result.PreviousOrderBySelector = previousOrderBySelector ?? cleanSelector;
+            }
+            return result as IOrderedQueryPlan<TKey, TResult>;
         }
     }
 }

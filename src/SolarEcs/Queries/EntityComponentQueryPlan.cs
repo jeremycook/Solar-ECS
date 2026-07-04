@@ -18,7 +18,15 @@ namespace SolarEcs.Queries
 
         public IEnumerable<IKeyWith<Guid, TComponent>> Execute(Expression<Func<Guid, bool>> predicate)
         {
-            return ImmaterialQuery.Where(predicate.ForKeyWith<Guid, TComponent>()).ToList();
+            try
+            {
+                return ImmaterialQuery.Where(predicate.ForKeyWith<Guid, TComponent>()).ToList();
+            }
+            catch (InvalidOperationException)
+            {
+                var predicateCompiled = predicate.Compile();
+                return Store.All.AsEnumerable().Select(o => new KeyWith<Guid, TComponent>() { Key = o.Id, Model = o.Component }).Where(o => predicateCompiled(o.Key));
+            }
         }
 
         public IQueryable<IKeyWith<Guid, TComponent>> ImmaterialQuery

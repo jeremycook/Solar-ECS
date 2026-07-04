@@ -108,7 +108,17 @@ namespace SolarEcs.Queries
             }
             else
             {
-                return ImmaterialQuery.Where(predicate.ForKeyWith<TKey, TAggregate>()).ToList();
+                try
+                {
+                    return ImmaterialQuery.Where(predicate.ForKeyWith<TKey, TAggregate>()).ToList();
+                }
+                catch (InvalidOperationException)
+                {
+                    var compiled = Aggregation.Compile();
+                    return BaseQuery.Execute(predicate)
+                        .GroupBy(o => o.Key)
+                        .Select(grp => new KeyWith<TKey, TAggregate>(grp.Key, compiled(grp.Select(o => o.Model))));
+                }
             }
         }
 

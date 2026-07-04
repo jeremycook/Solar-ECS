@@ -68,7 +68,15 @@ namespace SolarEcs.Queries
             }
             else
             {
-                return ImmaterialQuery.Where(QueryExpressions.Clean(predicate).ForKeyWith<TKey, TResult>()).ToList();
+                try
+                {
+                    return ImmaterialQuery.Where(QueryExpressions.Clean(predicate).ForKeyWith<TKey, TResult>()).ToList();
+                }
+                catch (InvalidOperationException)
+                {
+                    var compiled = FilterPredicate.Compile();
+                    return BaseQuery.Execute(predicate).Where(compiled);
+                }
             }
         }
 
