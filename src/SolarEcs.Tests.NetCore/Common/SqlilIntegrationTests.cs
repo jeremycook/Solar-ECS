@@ -1,5 +1,7 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using SolarEcs.Common.Engineering.Measurements;
 using SolarEcs.Common.Identification;
+using SolarEcs.Construction;
 using SolarEcs.Data.Sqlil;
 using System;
 using System.Linq;
@@ -202,5 +204,106 @@ namespace SolarEcs.Tests.NetCore
             Store<StaticName>().AssignCommit(id, new StaticName("Updated"));
             Assert.AreEqual("Updated", Store<StaticName>().For(id).Name);
         }
+
+        [TestMethod]
+        public void SqlilSqlite_ComplexTypeFlattening()
+        {
+            UseSqlilPersistence();
+
+            RegisterTestComponent<RangeMeasurement>();
+
+            var minUom = Guid.NewGuid();
+            var maxUom = Guid.NewGuid();
+            var id = Guid.NewGuid();
+
+            Assign(id, new RangeMeasurement(
+                min: new Measurement(10.5, minUom),
+                max: new Measurement(20.3, maxUom)
+            ));
+
+            var stored = Store<RangeMeasurement>().For(id);
+            Assert.IsNotNull(stored);
+            Assert.AreEqual(10.5, stored.Min.Value);
+            Assert.AreEqual(minUom, stored.Min.UnitOfMeasure);
+            Assert.AreEqual(20.3, stored.Max.Value);
+            Assert.AreEqual(maxUom, stored.Max.UnitOfMeasure);
+        }
+
+        [TestMethod]
+        public void SqlilSqlite_ComplexTypeNullNested()
+        {
+            UseSqlilPersistence();
+
+            RegisterTestComponent<RangeMeasurement>();
+
+            var id = Guid.NewGuid();
+
+            Assign(id, new RangeMeasurement(
+                min: new Measurement(null, null),
+                max: new Measurement(42.0, null)
+            ));
+
+            var stored = Store<RangeMeasurement>().For(id);
+            Assert.IsNotNull(stored);
+            Assert.IsNull(stored.Min, "Min should be null when all its sub-properties are null");
+            Assert.IsNotNull(stored.Max, "Max should be non-null because Max.Value = 42.0");
+            Assert.AreEqual(42.0, stored.Max.Value);
+            Assert.IsNull(stored.Max.UnitOfMeasure);
+        }
+
+        [TestMethod]
+        public void SqlilSqlServer_ComplexTypeFlattening()
+        {
+            if (!SqlServerAvailable) Assert.Inconclusive("SQL Server not available");
+
+            UseSqlilPersistence(SqlServerConnectionString, new SqlServerDialect());
+
+            ((IPurgeableComponentCatalog)Catalog).PermanentlyDestroyAllData();
+
+            RegisterTestComponent<RangeMeasurement>();
+
+            var minUom = Guid.NewGuid();
+            var maxUom = Guid.NewGuid();
+            var id = Guid.NewGuid();
+
+            Assign(id, new RangeMeasurement(
+                min: new Measurement(7.5, minUom),
+                max: new Measurement(14.9, maxUom)
+            ));
+
+            var stored = Store<RangeMeasurement>().For(id);
+            Assert.IsNotNull(stored);
+            Assert.AreEqual(7.5, stored.Min.Value);
+            Assert.AreEqual(minUom, stored.Min.UnitOfMeasure);
+            Assert.AreEqual(14.9, stored.Max.Value);
+            Assert.AreEqual(maxUom, stored.Max.UnitOfMeasure);
+        }
+
+        private void RegisterTestComponent<TComponent>() where TComponent : class
+        {
+            AddComponentPackage(new ComponentPackage<TComponent>());
+        }
+
+        private class ComponentPackage<TComponent> : IComponentPackage where TComponent : class
+        {
+            public void Register(IComponentRegistration register)
+            {
+                register.Component<TComponent>();
+            }
+        }
+    }
+
+    public class RangeMeasurement
+    {
+        public Measurement Min { get; private set; }
+        public Measurement Max { get; private set; }
+
+        public RangeMeasurement(Measurement min, Measurement max)
+        {
+            Min = min;
+            Max = max;
+        }
+
+        private RangeMeasurement() { }
     }
 }
