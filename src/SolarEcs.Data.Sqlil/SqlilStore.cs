@@ -77,7 +77,7 @@ namespace SolarEcs.Data.Sqlil
             while (reader.Read())
             {
                 var id = reader.GetGuid(reader.GetOrdinal("Id"));
-                var component = ReadComponent(reader, properties);
+                var component = ReadCachedComponent(reader, properties);
                 results.Add(new EntityWith<TComponent>(id, component));
             }
 
@@ -93,7 +93,7 @@ namespace SolarEcs.Data.Sqlil
         internal string InternalTableName => TableName;
         internal SqlilCatalog InternalCatalog => Catalog;
 
-        private static PropertyInfo[] GetCachedProperties()
+        internal static PropertyInfo[] GetCachedProperties()
         {
             return PropertyCache.GetOrAdd(typeof(TComponent), t =>
                 t.GetProperties(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
@@ -101,7 +101,7 @@ namespace SolarEcs.Data.Sqlil
                     .ToArray());
         }
 
-        private static TComponent ReadComponent(DbDataReader reader, PropertyInfo[] properties)
+        internal static TComponent ReadCachedComponent(DbDataReader reader, PropertyInfo[] properties)
         {
             var component = (TComponent)Activator.CreateInstance(typeof(TComponent), nonPublic: true);
 
@@ -113,14 +113,14 @@ namespace SolarEcs.Data.Sqlil
                 var raw = reader.GetValue(ordinal);
                 if (raw == null || raw == DBNull.Value) continue;
 
-                var converted = ConvertValue(raw, prop.PropertyType);
+                var converted = ConvertCachedValue(raw, prop.PropertyType);
                 prop.SetValue(component, converted);
             }
 
             return component;
         }
 
-        private static object ConvertValue(object value, Type targetType)
+        internal static object ConvertCachedValue(object value, Type targetType)
         {
             if (value == null || value == DBNull.Value)
                 return null;

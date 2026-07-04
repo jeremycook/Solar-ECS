@@ -13,7 +13,7 @@ namespace SolarEcs.Data.Sqlil
         private SqlilStore<TComponent> Store;
 
         public SqlilTransaction(SqlilStore<TComponent> store)
-            : base(store.ToQueryPlan())
+            : base(new SqlilQueryPlan<TComponent>(store))
         {
             this.Store = store;
         }
