@@ -196,7 +196,9 @@ namespace SolarEcs.Data.Sqlil
 
                 if (Dialect is SqlServerDialect)
                 {
-                    cmd.CommandText = $"IF OBJECT_ID(N'{tableName}', N'U') IS NULL CREATE TABLE {quotedTable} ({Dialect.QuoteIdentifier("Id")} {idType} NOT NULL PRIMARY KEY, {columns})";
+                    cmd.CommandText =
+                        $"IF OBJECT_ID(N'{tableName}', N'U') IS NOT NULL DROP TABLE {quotedTable}; " +
+                        $"CREATE TABLE {quotedTable} ({Dialect.QuoteIdentifier("Id")} {idType} NOT NULL PRIMARY KEY, {columns})";
                 }
                 else
                 {
@@ -225,6 +227,18 @@ namespace SolarEcs.Data.Sqlil
 
         void ICommitable.Commit()
         {
+        }
+
+        internal void ClearTableCreationCache()
+        {
+            TablesCreated.Clear();
+            foreach (var entry in Stores)
+            {
+                var store = entry.Value;
+                var resetMethod = store.GetType().GetMethod("ResetInitialized",
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                resetMethod?.Invoke(store, null);
+            }
         }
 
         public void Dispose()

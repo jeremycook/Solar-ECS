@@ -21,6 +21,7 @@
     <ProjectReference Include="..\SolarEcs.Common.Globalization\SolarEcs.Common.Globalization.csproj" />
     <ProjectReference Include="..\SolarEcs.Common\SolarEcs.Common.csproj" />
     <ProjectReference Include="..\SolarEcs.Data.EntityFramework\SolarEcs.Data.EntityFramework.csproj" />
+    <ProjectReference Include="..\SolarEcs.Data.Sqlil\SolarEcs.Data.Sqlil.csproj" />
     <ProjectReference Include="..\SolarEcs.TestHelpers\SolarEcs.TestHelpers.csproj" />
     <ProjectReference Include="..\SolarEcs\SolarEcs.csproj" />
   </ItemGroup>

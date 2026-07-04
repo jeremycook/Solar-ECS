@@ -96,25 +96,25 @@ namespace SolarEcs.Data.Sqlil
         private static PropertyInfo[] GetCachedProperties()
         {
             return PropertyCache.GetOrAdd(typeof(TComponent), t =>
-                t.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                t.GetProperties(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
                     .Where(p => p.CanWrite && p.CanRead)
                     .ToArray());
         }
 
         private static TComponent ReadComponent(DbDataReader reader, PropertyInfo[] properties)
         {
-            var component = Activator.CreateInstance<TComponent>();
+            var component = (TComponent)Activator.CreateInstance(typeof(TComponent), nonPublic: true);
 
             foreach (var prop in properties)
             {
                 var ordinal = reader.GetOrdinal(prop.Name);
-                var value = reader.IsDBNull(ordinal) ? null : reader.GetValue(ordinal);
+                if (reader.IsDBNull(ordinal)) continue;
 
-                if (value != null && value != DBNull.Value)
-                {
-                    var converted = ConvertValue(value, prop.PropertyType);
-                    prop.SetValue(component, converted);
-                }
+                var raw = reader.GetValue(ordinal);
+                if (raw == null || raw == DBNull.Value) continue;
+
+                var converted = ConvertValue(raw, prop.PropertyType);
+                prop.SetValue(component, converted);
             }
 
             return component;
@@ -143,6 +143,11 @@ namespace SolarEcs.Data.Sqlil
             }
 
             return Convert.ChangeType(value, underlyingType);
+        }
+
+        internal void ResetInitialized()
+        {
+            Initialized = false;
         }
 
         public override string ToString()

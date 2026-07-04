@@ -27,10 +27,19 @@ namespace SolarEcs.Data.Sqlil
             foreach (var componentType in AvailableComponentTypes)
             {
                 var tableName = GetTableName(componentType);
-                using var cmd = GetConnection().CreateCommand();
-                cmd.CommandText = $"DELETE FROM {dialect.QuoteIdentifier(tableName)}";
-                cmd.ExecuteNonQuery();
+
+                try
+                {
+                    using var cmd = GetConnection().CreateCommand();
+                    cmd.CommandText = $"DROP TABLE IF EXISTS {dialect.QuoteIdentifier(tableName)}";
+                    cmd.ExecuteNonQuery();
+                }
+                catch
+                {
+                }
             }
+
+            ClearTableCreationCache();
         }
     }
 }
