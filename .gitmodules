@@ -1,0 +1,3 @@
+[submodule "neon-muon"]
+	path = neon-muon
+	url = git@github.com:jeremycook/neon-muon.git

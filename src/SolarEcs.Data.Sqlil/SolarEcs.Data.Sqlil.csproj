@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Version>2.0.0</Version>
+    <Description>Implementations of Solar foundations using Sqlil (SQL expression translation).</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SolarEcs\SolarEcs.csproj" />
+    <ProjectReference Include="..\..\neon-muon\Sqlil.Core\Sqlil.Core.csproj" />
+    <ProjectReference Include="..\..\neon-muon\Sqlil.Sqlite\Sqlil.Sqlite.csproj" />
+  </ItemGroup>
+
+</Project>
