@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Data.Common;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Reflection;
 
 namespace SolarEcs.Data.Sqlil
@@ -77,6 +78,43 @@ namespace SolarEcs.Data.Sqlil
                 results.Add(entity);
             }
 
+            return results;
+        }
+
+        /// <summary>
+        /// Executes a predicate on component properties at the SQL level.
+        /// Supports nested complex-type properties (e.g. m.Min.Value > 5.0).
+        /// </summary>
+        public List<EntityWith<TComponent>> FilteredQuery(Expression<Func<IKeyWith<Guid, TComponent>, bool>> predicate)
+        {
+            EnsureInitialized();
+            var (whereClause, parameters) = SolarEcs.Data.PredicateSqlTranslator.Translate(predicate);
+            var connection = Catalog.GetConnection();
+            Catalog.Open();
+            var qt = Catalog.SqlDialect.QuoteIdentifier(TableName);
+
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = $"SELECT * FROM {qt} WHERE {whereClause}";
+
+            foreach (var kvp in parameters)
+            {
+                var p = cmd.CreateParameter();
+                p.ParameterName = kvp.Key;
+                p.Value = kvp.Value;
+                cmd.Parameters.Add(p);
+            }
+
+            return MaterializeResults(cmd);
+        }
+
+        private static List<EntityWith<TComponent>> MaterializeResults(DbCommand cmd)
+        {
+            using var reader = cmd.ExecuteReader();
+            var results = new List<EntityWith<TComponent>>();
+            while (reader.Read())
+            {
+                results.Add(ReadEntity(reader));
+            }
             return results;
         }
 

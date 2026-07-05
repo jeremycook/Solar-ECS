@@ -252,6 +252,114 @@ namespace SolarEcs.Tests.NetCore
         }
 
         [TestMethod]
+        public void SqlilSqlite_ComplexTypeWhereClause()
+        {
+            UseSqlilPersistence();
+
+            RegisterTestComponent<RangeMeasurement>();
+
+            var lowId = Add(new RangeMeasurement(
+                min: new Measurement(5.0, Guid.NewGuid()),
+                max: new Measurement(10.0, Guid.NewGuid())
+            ));
+            var highId = Add(new RangeMeasurement(
+                min: new Measurement(15.0, Guid.NewGuid()),
+                max: new Measurement(20.0, Guid.NewGuid())
+            ));
+
+            var filtered = Store<RangeMeasurement>().All
+                .Where(e => e.Component.Min.Value > 10.0)
+                .ToList();
+
+            Assert.AreEqual(1, filtered.Count);
+            Assert.AreEqual(highId, filtered[0].Id);
+            Assert.AreEqual(15.0, filtered[0].Component.Min.Value);
+        }
+
+        [TestMethod]
+        public void SqlilSqlite_ComplexTypeFilteredQuery()
+        {
+            UseSqlilPersistence();
+
+            RegisterTestComponent<RangeMeasurement>();
+
+            var lowId = Add(new RangeMeasurement(
+                min: new Measurement(5.0, Guid.NewGuid()),
+                max: new Measurement(10.0, Guid.NewGuid())
+            ));
+            var highId = Add(new RangeMeasurement(
+                min: new Measurement(15.0, Guid.NewGuid()),
+                max: new Measurement(20.0, Guid.NewGuid())
+            ));
+
+            var store = (SqlilStore<RangeMeasurement>)((IComponentCatalog)Catalog).Store<RangeMeasurement>();
+
+            var results = store.FilteredQuery(m => m.Model.Min.Value > 10.0);
+
+            Assert.AreEqual(1, results.Count);
+            Assert.AreEqual(highId, results[0].Id);
+            Assert.AreEqual(15.0, results[0].Component.Min.Value);
+        }
+
+        [TestMethod]
+        public void SqlilSqlite_ComplexTypeFilteredQuery_Compound()
+        {
+            UseSqlilPersistence();
+
+            RegisterTestComponent<RangeMeasurement>();
+
+            var uom1 = Guid.NewGuid();
+            var uom2 = Guid.NewGuid();
+
+            Add(new RangeMeasurement(
+                min: new Measurement(1.0, uom1),
+                max: new Measurement(2.0, uom2)
+            ));
+            Add(new RangeMeasurement(
+                min: new Measurement(3.0, uom1),
+                max: new Measurement(4.0, uom2)
+            ));
+            Add(new RangeMeasurement(
+                min: new Measurement(5.0, Guid.NewGuid()),
+                max: new Measurement(6.0, Guid.NewGuid())
+            ));
+
+            var store = (SqlilStore<RangeMeasurement>)((IComponentCatalog)Catalog).Store<RangeMeasurement>();
+
+            var results = store.FilteredQuery(m =>
+                m.Model.Min.UnitOfMeasure == uom1 && m.Model.Max.UnitOfMeasure == uom2);
+
+            Assert.AreEqual(2, results.Count);
+            Assert.IsTrue(results.All(r => r.Component.Min.UnitOfMeasure == uom1));
+            Assert.IsTrue(results.All(r => r.Component.Max.UnitOfMeasure == uom2));
+        }
+
+        [TestMethod]
+        public void SqlilSqlite_ComplexTypeQueryPlanFilter()
+        {
+            UseSqlilPersistence();
+
+            RegisterTestComponent<RangeMeasurement>();
+
+            Add(new RangeMeasurement(
+                min: new Measurement(1.0, Guid.NewGuid()),
+                max: new Measurement(2.0, Guid.NewGuid())
+            ));
+            Add(new RangeMeasurement(
+                min: new Measurement(3.0, Guid.NewGuid()),
+                max: new Measurement(4.0, Guid.NewGuid())
+            ));
+
+            var result = Query<RangeMeasurement>()
+                .Where(m => m.Model.Min.Value > 2.0)
+                .Execute(id => true)
+                .ToList();
+
+            Assert.AreEqual(1, result.Count);
+            Assert.AreEqual(3.0, result[0].Model.Min.Value);
+        }
+
+        [TestMethod]
         public void SqlilSqlServer_ComplexTypeFlattening()
         {
             if (!SqlServerAvailable) Assert.Inconclusive("SQL Server not available");
